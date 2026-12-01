@@ -1,0 +1,9 @@
+.build/
+build/
+*.app
+.DS_Store
+
+# Third-party agent skills (installed locally, not redistributed here):
+#   npx skills add fayazara/macos-app-skills
+.agents/skills/
+.claude/skills
