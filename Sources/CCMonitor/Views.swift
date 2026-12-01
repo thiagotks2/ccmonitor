@@ -172,7 +172,7 @@ struct CacheTile: View {
         VStack(alignment: .leading, spacing: 8) {
             if let c = session?.cache {
                 MeterRow(title: L.t("Cache de prompt", "Prompt cache"), symbol: "flame", percent: c.fraction * 100,
-                         tint: heatColor(c.heatPercent), tag: c.label, valueText: c.isWarm ? CacheInfo.duration(c.remaining) : "—")
+                         tint: heatColor(c.heatPercent), tag: c.label, valueText: c.isWarm ? Dur.readable(c.remaining) : "—")
                 caption(c.expiryLine, symbol: "clock")
                 if let cost = c.costLine { caption(cost, symbol: "bolt") }
                 if let st = c.statsLine { caption(st, symbol: "chart.bar") }
