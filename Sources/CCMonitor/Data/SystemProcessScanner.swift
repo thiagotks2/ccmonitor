@@ -1,23 +1,18 @@
 import Darwin
 import Foundation
 
-/// Descobre quais sessões do Claude Code estão abertas agora, olhando os processos do usuário (sem rede,
+/// `ProcessScanning` real: descobre quais sessões do Claude Code estão abertas agora, olhando os processos do usuário (sem rede,
 /// sem spawnar nada): um processo `claude` (ou `node` rodando o claude-code) com o diretório do projeto como `cwd`.
 /// Os arquivos da status line não dizem quando a sessão foi encerrada (`exit`), por isso isto é necessário.
-enum LiveClaude {
-    struct Proc {
-        var cwd: String          // diretório de trabalho do processo
-        var sessionId: String?   // se foi iniciado com --resume/--session-id <uuid>
-    }
-
-    static func scan() -> [Proc] {
+struct SystemProcessScanner: ProcessScanning {
+    func scan() -> [ClaudeProcess] {
         let n = proc_listallpids(nil, 0)
         guard n > 0 else { return [] }
         var pids = [pid_t](repeating: 0, count: Int(n) + 32)
         let got = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
         guard got > 0 else { return [] }
 
-        var out: [Proc] = []
+        var out: [ClaudeProcess] = []
         for pid in pids.prefix(Int(got)) where pid > 0 {
             // O nome do processo do binário nativo é a versão ("2.1.334"); o que identifica é o caminho/argv[0].
             // Pré-filtro barato para não ler os argumentos de todos os processos a cada ciclo.
@@ -26,15 +21,15 @@ enum LiveClaude {
             let path = String(cString: pathBuf)
             let base = (path as NSString).lastPathComponent
             guard base == "node" || path.localizedCaseInsensitiveContains("claude") else { continue }
-            guard let parsed = procArgs(of: pid), isClaudeSession(execPath: parsed.exec, args: parsed.args),
-                  let cwd = cwd(of: pid) else { continue }
-            out.append(Proc(cwd: cwd, sessionId: sessionId(in: parsed.args)))
+            guard let parsed = Self.procArgs(of: pid), Self.isClaudeSession(execPath: parsed.exec, args: parsed.args),
+                  let cwd = Self.cwd(of: pid) else { continue }
+            out.append(ClaudeProcess(cwd: cwd, sessionId: Self.sessionId(in: parsed.args)))
         }
         return out
     }
 
     /// `claude` interativo/headless; ignora os auxiliares (`--chrome-native-host`, `claude mcp …`).
-    private static func isClaudeSession(execPath: String, args: [String]) -> Bool {
+    static func isClaudeSession(execPath: String, args: [String]) -> Bool {
         if args.contains("--chrome-native-host") || args.dropFirst().first == "mcp" { return false }
         let argv0 = ((args.first ?? "") as NSString).lastPathComponent
         if argv0 == "claude" || (execPath as NSString).lastPathComponent == "claude" { return true }
@@ -42,7 +37,7 @@ enum LiveClaude {
         return args.dropFirst().prefix(2).contains { $0.contains("claude-code") }
     }
 
-    private static func sessionId(in args: [String]) -> String? {
+    static func sessionId(in args: [String]) -> String? {
         let flags: Set<String> = ["--resume", "-r", "--session-id"]
         for (i, a) in args.enumerated() {
             if flags.contains(a), i + 1 < args.count, looksLikeUUID(args[i + 1]) { return args[i + 1] }
@@ -83,11 +78,5 @@ enum LiveClaude {
             i = j + 1
         }
         return (exec, out)
-    }
-
-    /// Caminho comparável (resolve links simbólicos, ex.: /var → /private/var).
-    static func normalized(_ path: String) -> String {
-        guard !path.isEmpty else { return "" }
-        return URL(fileURLWithPath: path).resolvingSymlinksInPath().path
     }
 }
