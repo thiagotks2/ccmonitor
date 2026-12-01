@@ -26,7 +26,7 @@ janela de contexto da sessão atual (frio → quente), limite de 5 horas e limit
 ## Desenvolvimento
 - `CCMONITOR_DEMO=1`: dados fictícios + fundo neutro (usado para gerar `docs/images/` via `scripts/make-screenshots.sh`). Nunca mexe nas configurações nem grava preferências.
 - Hook (`.claude/settings.json`): `scripts/hooks/remind-maintenance.sh` lembra de atualizar o mapa/docs após editar `Sources/`, `scripts/` ou `Package.swift`.
-- `CCMONITOR_DEBUG=1`: `notifyutil -p ccmonitor.toggle` abre/fecha o painel; `ccmonitor.flip` gira; `ccmonitor.click` clica em "x y" gravado em `~/.ccmonitor/debug-click`.
+- `CCMONITOR_DEBUG=1` (+ `CCMONITOR_HOME=<dir>` simula outra home para o instalador, ex.: Mac sem Claude Code): `notifyutil -p ccmonitor.toggle` abre/fecha o painel; `ccmonitor.flip` gira; `ccmonitor.click` clica em "x y" gravado em `~/.ccmonitor/debug-click`.
 - Bundle ID: `io.github.thiagotks2.ccmonitor` (não usar domínios pessoais/corporativos em arquivos públicos).
 
 ## Manutenção (obrigatório ao mexer no código)

@@ -101,8 +101,10 @@ Claude Code ──session transcripts─▶ ~/.claude/projects/*/<id>.jsonl   (c
 
 - Reads `~/.claude/projects/**/*.jsonl` (session transcripts) and the files in `~/.ccmonitor/`.
 - Writes `~/.ccmonitor/` (the script and the captured JSON).
-- Edits `~/.claude/settings.json` to set `statusLine` — **only** if you don't already have one, or if you choose to in the app. A backup is saved to `settings.json.bak-ccmonitor`.
+- Edits `~/.claude/settings.json` to set `statusLine` — **only** if you don't already have one, or if you choose to in the app. A backup is saved to `settings.json.bak-ccmonitor-<date>`.
 - No network access. Everything stays local.
+
+**If Claude Code isn't installed** (there is no `~/.claude` folder), the panel shows a "Claude Code not found" notice with the install command (`curl -fsSL https://claude.ai/install.sh | bash`, with a Copy button) and changes nothing. Once you install Claude Code, CCMonitor sets itself up on its own within a few seconds — no need to reopen it.
 
 **If you already have a status line**, the panel shows a notice with the choices:
 
@@ -131,7 +133,7 @@ scripts/codebase-symbols.sh             # compact inventory of files and symbols
 Two environment variables help while developing:
 
 - `CCMONITOR_DEMO=1` – shows fixed fake data (and a neutral backdrop behind the panel) so you can take clean screenshots. It never touches your settings or saved preferences.
-- `CCMONITOR_DEBUG=1` – lets you drive the app from a shell: `notifyutil -p ccmonitor.toggle` opens/closes the panel and `notifyutil -p ccmonitor.flip` flips it.
+- `CCMONITOR_DEBUG=1` – lets you drive the app from a shell: `notifyutil -p ccmonitor.toggle` opens/closes the panel and `notifyutil -p ccmonitor.flip` flips it. With it, `CCMONITOR_HOME=<dir>` points the status line setup at another home folder (e.g. an empty one, to simulate a Mac without Claude Code).
 
 ```
 Sources/CCMonitor/

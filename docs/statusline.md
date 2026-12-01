@@ -1,6 +1,6 @@
 # Status line setup
 
-CCMonitor configures this automatically on launch: it copies a small script to `~/.ccmonitor/statusline.sh` and sets `statusLine` in `~/.claude/settings.json` (a backup is kept at `settings.json.bak-ccmonitor`).
+CCMonitor configures this automatically on launch: it copies a small script to `~/.ccmonitor/statusline.sh` and sets `statusLine` in `~/.claude/settings.json` (a backup is kept at `settings.json.bak-ccmonitor-<date>`).
 
 If you already have a `statusLine`, nothing is overwritten. The panel offers:
 

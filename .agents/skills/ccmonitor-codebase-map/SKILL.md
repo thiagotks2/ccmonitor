@@ -76,3 +76,6 @@ Claude Code ─transcripts───────▶ ~/.claude/projects/*/<id>.jso
 - Start from this map; use `grep -n "struct Name" Sources/CCMonitor/Views.swift` then `Read` with `offset/limit` (Views.swift is the largest file, ~350 lines).
 - Don't read `.build/`, `build/`, `Resources/*.icns` or `docs/images/*.png` unless the task is about them (images are large).
 - `docs/*` and `README.md` are summaries of this code; don't read them to learn the code.
+
+- Security notes: `~/.ccmonitor` is 700 / files 600 (script uses `umask 077`, installer re-applies); `session_id` is sanitized before becoming a filename; each settings.json change makes a dated backup `settings.json.bak-ccmonitor-<date>`.
+- No Claude Code (`~/.claude` missing): `StatusLineInstaller.State.noClaudeCode` → `NoClaudeCodeTile` (Views.swift); `Store.refresh` retries install every poll while in that state. `CCMONITOR_HOME` (debug only) overrides the home used by the installer.

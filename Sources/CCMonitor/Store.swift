@@ -39,6 +39,8 @@ final class Store: ObservableObject {
         }
     }
     func refresh() {
+        // Claude Code instalado depois do CCMonitor: configura a status line sem precisar reabrir o app.
+        if statusLine == .noClaudeCode, !Store.demo { statusLine = StatusLineInstaller.install() }
         let s = source
         Task.detached {
             let snap = s.load()
