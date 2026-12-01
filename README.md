@@ -32,7 +32,8 @@
 - **Prompt cache temperature** – *warm* or *cold*, with the clock time and countdown until it cools down, what a cold restart would cost in tokens, and hit-rate / miss stats.
 - **5-hour and weekly limits** – percentage used, with the exact reset time (including the weekday for the weekly limit) and a countdown.
 - **A configurable menu bar item** – a mascot that changes color with the cache temperature (optional) plus the numbers you choose: cache time left, context %, and the 5-hour / weekly usage with time until reset. See [The menu bar item](#the-menu-bar-item).
-- **Other sessions** – your other recent Claude Code sessions, each with its own cache temperature and time left. The cache info appears only for sessions that have run with the status line; the others just show their name and context %.
+- **Knows which session is open** – the context and cache tiles follow the Claude Code session you actually have open (including one you `--resume`d); after you `exit`, they give way to a "No active session" notice while the 5-hour and weekly limits stay.
+- **Other sessions** – your other recent Claude Code sessions with something in them (empty ones are skipped, and the whole tile hides if none is left), each with its own cache temperature and time left. The cache info appears only for sessions that have run with the status line; the others just show their name and context %.
 - **Native look** – Liquid Glass tiles on macOS 26+ (with a translucent-material fallback on older systems), floating over the system blur with no window frame.
 - **Open at login** toggle, **English and Brazilian Portuguese** UI chosen automatically from your system language.
 
@@ -100,6 +101,7 @@ Claude Code ──session transcripts─▶ ~/.claude/projects/*/<id>.jsonl   (c
 **What it touches on your machine**
 
 - Reads `~/.claude/projects/**/*.jsonl` (session transcripts) and the files in `~/.ccmonitor/`.
+- Looks at your own running processes (name, arguments and working directory — read-only, no commands are run) to tell which Claude Code sessions are open.
 - Writes `~/.ccmonitor/` (the script and the captured JSON).
 - Edits `~/.claude/settings.json` to set `statusLine` — **only** if you don't already have one, or if you choose to in the app. A backup is saved to `settings.json.bak-ccmonitor-<date>`.
 - No network access. Everything stays local.

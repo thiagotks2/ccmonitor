@@ -80,6 +80,8 @@ struct SessionInfo: Identifiable, Equatable {
     var updated: Date
     var cache: CacheInfo? = nil
     var compaction: Compaction? = nil
+    var cwd: String = ""      // diretório do projeto (para casar com o processo `claude`)
+    var live = false          // há um processo do Claude Code aberto nessa sessão agora
     var contextPercent: Double { min(100, Double(contextTokens) / Double(max(contextWindow, 1)) * 100) }
 }
 
@@ -87,7 +89,13 @@ struct Snapshot: Equatable {
     var sessions: [SessionInfo] = []
     var fiveHour: Limit?
     var weekly: Limit?
-    var active: SessionInfo? { sessions.first }
+    /// Sessão em uso agora: a mais recente entre as que têm um Claude Code aberto. Sem processo aberto (ex.: após `exit`), nenhuma.
+    var active: SessionInfo? { sessions.first { $0.live } }
+    /// Outras sessões recentes, só as que não estão zeradas (contexto > 0), para o tile "Outras sessões".
+    var others: [SessionInfo] {
+        let a = active?.id
+        return Array(sessions.filter { $0.id != a && $0.contextTokens > 0 }.prefix(3))
+    }
 }
 
 enum Dur {
@@ -129,7 +137,7 @@ extension Snapshot {
         let now = Date()
         func s(_ name: String, _ model: String, _ tokens: Int, cache: CacheInfo?, compaction: Compaction? = nil) -> SessionInfo {
             SessionInfo(id: name, project: name, model: model, contextTokens: tokens, contextWindow: 1_000_000,
-                        updated: now, cache: cache, compaction: compaction)
+                        updated: now, cache: cache, compaction: compaction, live: name == "my-app")
         }
         func cache(_ remaining: TimeInterval) -> CacheInfo {
             CacheInfo(expiresAt: now.addingTimeInterval(remaining), ttl: 3600, recacheTokens: 240_000,

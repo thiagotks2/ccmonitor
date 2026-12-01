@@ -26,7 +26,7 @@ final class DataSource {
             let model = ((j["model"] as? [String: Any])?["display_name"] as? String) ?? ""
             let cwd = ((j["workspace"] as? [String: Any])?["current_dir"] as? String) ?? (j["cwd"] as? String) ?? ""
             byId[sid] = SessionInfo(id: sid, project: (cwd as NSString).lastPathComponent, model: Model.pretty(model),
-                                    contextTokens: tokens, contextWindow: window, updated: mod, cache: cacheInfo(j["prompt_cache"]))
+                                    contextTokens: tokens, contextWindow: window, updated: mod, cache: cacheInfo(j["prompt_cache"]), cwd: cwd)
             if let rl = j["rate_limits"] as? [String: Any], mod > newestLimitsDate {
                 newestLimitsDate = mod
                 snap.fiveHour = limit(rl["five_hour"])
@@ -45,13 +45,36 @@ final class DataSource {
                     let window = model.contains("[1m]") || model.contains("1m") ? 1_000_000 : defaultWindow
                     byId[sid] = SessionInfo(id: sid, project: cwd.isEmpty ? prettyProject(pdir.lastPathComponent) : (cwd as NSString).lastPathComponent,
                                             model: Model.pretty(model),
-                                            contextTokens: tokens, contextWindow: window, updated: mod)
+                                            contextTokens: tokens, contextWindow: window, updated: mod, cwd: cwd)
                 }
             }
         }
         snap.sessions = byId.values.sorted { $0.updated > $1.updated }
-        if !snap.sessions.isEmpty { snap.sessions[0].compaction = compaction(sid: snap.sessions[0].id) }
+        markLive(&snap.sessions)
+        if let i = snap.sessions.firstIndex(where: { $0.live }) { snap.sessions[i].compaction = compaction(sid: snap.sessions[i].id) }
         return snap
+    }
+
+    /// Marca como `live` as sessões que têm um Claude Code aberto: cada processo `claude` cobre uma sessão do mesmo
+    /// diretório (a mais recente); se foi iniciado com `--resume <id>`, cobre exatamente essa. Sem processo → nenhuma.
+    private func markLive(_ sessions: inout [SessionInfo]) {
+        var quota: [String: Int] = [:]   // diretório → nº de processos abertos nele
+        var resumed: [String] = []
+        for p in LiveClaude.scan() {
+            quota[LiveClaude.normalized(p.cwd), default: 0] += 1
+            if let id = p.sessionId { resumed.append(id) }
+        }
+        guard !quota.isEmpty else { return }
+        for id in resumed {
+            guard let i = sessions.firstIndex(where: { $0.id == id }), !sessions[i].live else { continue }
+            sessions[i].live = true
+            let key = LiveClaude.normalized(sessions[i].cwd)
+            if let q = quota[key], q > 0 { quota[key] = q - 1 }
+        }
+        for i in sessions.indices where !sessions[i].live && !sessions[i].cwd.isEmpty {
+            let key = LiveClaude.normalized(sessions[i].cwd)
+            if let q = quota[key], q > 0 { sessions[i].live = true; quota[key] = q - 1 }
+        }
     }
 
     // MARK: helpers

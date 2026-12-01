@@ -28,7 +28,9 @@ Context fill and cache temperature are separate. The cache temperature (`CacheIn
 
 ## Sessions
 
-The first session (most recently updated) feeds the main tiles. The others are listed with name, context % and — only when that session's status line JSON has a `prompt_cache` — its cache temperature and time left. Sessions that share a project name get the first 4 characters of the session id to tell them apart.
+Claude Code's status line files never say a session ended, so CCMonitor checks which sessions are *open* (`LiveClaude`): it lists your processes whose executable/`argv[0]` is `claude` (ignoring `--chrome-native-host` and `claude mcp`), and reads each one's working directory and any `--resume <id>`. Each process marks the most recent session of that directory as live (or exactly the `--resume` one). The first live session feeds the main tiles; with none, a "No active session" tile replaces them and the limits remain.
+
+Other sessions are listed with name, context % and — only when that session's status line JSON has a `prompt_cache` — its cache temperature and time left. Sessions that share a project name get the first 4 characters of the session id to tell them apart.
 
 ## UI
 
