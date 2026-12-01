@@ -1,18 +1,17 @@
 // Gera Resources/AppIcon.icns. Uso: swift scripts/make-icon.swift
 import AppKit
 
+// Monitor de blocos: X = moldura/suporte, d = tela escura, E = olhos acesos na tela.
 let grid = [
+    ".XXXXXXXXXXX.",
+    ".XdddddddddX.",
+    ".XddEdddEddX.",
+    ".XddEdddEddX.",
+    ".XdddddddddX.",
+    ".XXXXXXXXXXX.",
+    ".....XXX.....",
     "..XXXXXXXXX..",
-    "..XXXXXXXXX..",
-    "..XXXXXXXXX..",
-    "XXXXXXXXXXXXX",
-    "XXXXXXXXXXXXX",
-    "..XXXXXXXXX..",
-    "..XXXXXXXXX..",
-    "..X.X...X.X..",
-    "..X.X...X.X..",
 ]
-let eyes: [(Int, Int)] = [(4, 1), (4, 2), (8, 1), (8, 2)]
 
 func png(size px: Int) -> Data {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8,
@@ -50,28 +49,45 @@ func png(size px: Int) -> Data {
     path.lineWidth = 3; path.stroke()
     cg.restoreGState()
 
-    // Personagem
-    let cell: CGFloat = 46
-    let w = cell * 13, h = cell * 9
-    let ox = (1024 - w) / 2, oy = (1024 - h) / 2 - 6
-    let creature = NSBezierPath()
+    // Monitor
+    let rows = grid.count
+    let cell: CGFloat = 52
+    let w = cell * 13, h = cell * CGFloat(rows)
+    let ox = (1024 - w) / 2, oy = (1024 - h) / 2 - 4
+    func rect(_ c: Int, _ r: Int) -> NSRect {
+        NSRect(x: ox + CGFloat(c) * cell, y: oy + CGFloat(rows - 1 - r) * cell, width: cell + 0.6, height: cell + 0.6)
+    }
+    let frame = NSBezierPath(), screen = NSBezierPath(), eyes = NSBezierPath()
     for (r, row) in grid.enumerated() {
-        for (c, ch) in row.enumerated() where ch == "X" {
-            creature.appendRect(NSRect(x: ox + CGFloat(c) * cell, y: oy + CGFloat(8 - r) * cell, width: cell + 0.6, height: cell + 0.6))
+        for (c, ch) in row.enumerated() {
+            switch ch {
+            case "X": frame.appendRect(rect(c, r))
+            case "d": screen.appendRect(rect(c, r))
+            case "E": screen.appendRect(rect(c, r)); eyes.appendRect(rect(c, r))
+            default: break
+            }
         }
     }
+    // moldura + suporte (com brilho e gradiente terracota)
     cg.saveGState()
     cg.setShadow(offset: CGSize(width: 0, height: -10), blur: 22, color: NSColor(red: 0.85, green: 0.35, blue: 0.2, alpha: 0.45).cgColor)
-    NSColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1).setFill(); creature.fill()
+    let all = NSBezierPath(); all.append(frame); all.append(screen)
+    NSColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1).setFill(); all.fill()
     cg.restoreGState()
-    cg.saveGState(); creature.addClip()
+    cg.saveGState(); frame.addClip()
     NSGradient(colors: [NSColor(red: 0.93, green: 0.56, blue: 0.41, alpha: 1), NSColor(red: 0.80, green: 0.40, blue: 0.27, alpha: 1)])!
         .draw(in: NSRect(x: ox, y: oy, width: w, height: h), angle: -90)
     cg.restoreGState()
-    NSColor(red: 0.12, green: 0.09, blue: 0.08, alpha: 1).setFill()
-    for (c, r) in eyes {
-        NSRect(x: ox + CGFloat(c) * cell, y: oy + CGFloat(8 - r) * cell, width: cell + 0.6, height: cell + 0.6).fill()
-    }
+    // tela escura
+    cg.saveGState(); screen.addClip()
+    NSGradient(colors: [NSColor(red: 0.20, green: 0.15, blue: 0.13, alpha: 1), NSColor(red: 0.09, green: 0.07, blue: 0.06, alpha: 1)])!
+        .draw(in: NSRect(x: ox, y: oy, width: w, height: h), angle: -90)
+    cg.restoreGState()
+    // olhos acesos
+    cg.saveGState()
+    cg.setShadow(offset: .zero, blur: 16, color: NSColor(red: 0.98, green: 0.55, blue: 0.35, alpha: 0.9).cgColor)
+    NSColor(red: 0.99, green: 0.74, blue: 0.58, alpha: 1).setFill(); eyes.fill()
+    cg.restoreGState()
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }

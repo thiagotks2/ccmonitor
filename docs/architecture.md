@@ -22,6 +22,14 @@ Claude Code ──session transcripts─▶ ~/.claude/projects/*/<id>.jsonl
 
 Context fill and cache temperature are separate. The cache temperature (`CacheInfo`) is `fraction = remaining / ttl` mapped onto a blue → cyan → green → yellow → orange color scale (`heatColor`). The label is *warm* until 20 % of the window is left, then *cooling*, then *cold* once expired.
 
+## Menu bar item
+
+`AppDelegate.labelText` builds the text next to the mascot. Order: cache time left, context %, 5-hour (`used% ↻time to reset`), weekly. With more than one item on, each is prefixed by a label (`Cache:`, `Ctx:`, `5h:`, `7d:`); with one, only the value is shown. Durations come from `Dur.compact` (`3d3h`, `2h09`, `47m`). The mascot body color follows the cache temperature when `showCacheTemp` is on. Toggles live in `Store` (persisted in `UserDefaults`; the demo mode never writes them).
+
+## Sessions
+
+The first session (most recently updated) feeds the main tiles. The others are listed with name, context % and — only when that session's status line JSON has a `prompt_cache` — its cache temperature and time left. Sessions that share a project name get the first 4 characters of the session id to tell them apart.
+
 ## UI
 
 - `AppDelegate` owns the `NSStatusItem` and a borderless, transparent `NSPanel` (so only the glass tiles are visible), positioned under the status item.

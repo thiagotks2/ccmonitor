@@ -8,10 +8,12 @@ final class Store: ObservableObject {
     @Published var statusLine: StatusLineInstaller.State = Store.demo ? .ready : StatusLineInstaller.install()
     @Published var statusLineDismissed = UserDefaults.standard.bool(forKey: "statusLineDismissed")
     // O que aparece na barra de menu (persistido)
-    @Published var showContext = Store.pref("showContext") { didSet { UserDefaults.standard.set(showContext, forKey: "showContext") } }
-    @Published var showFiveHour = Store.pref("showFiveHour") { didSet { UserDefaults.standard.set(showFiveHour, forKey: "showFiveHour") } }
-    @Published var showWeekly = Store.pref("showWeekly") { didSet { UserDefaults.standard.set(showWeekly, forKey: "showWeekly") } }
-    @Published var showCacheTemp = Store.pref("showCacheTemp") { didSet { UserDefaults.standard.set(showCacheTemp, forKey: "showCacheTemp") } }
+    @Published var showContext = Store.pref("showContext") { didSet { Store.save(showContext, "showContext") } }
+    @Published var showFiveHour = Store.pref("showFiveHour") { didSet { Store.save(showFiveHour, "showFiveHour") } }
+    @Published var showWeekly = Store.pref("showWeekly") { didSet { Store.save(showWeekly, "showWeekly") } }
+    @Published var showCache = Store.pref("showCache") { didSet { Store.save(showCache, "showCache") } }
+    @Published var showCacheTemp = Store.pref("showCacheTemp") { didSet { Store.save(showCacheTemp, "showCacheTemp") } }
+    private static func save(_ v: Bool, _ key: String) { if !demo { UserDefaults.standard.set(v, forKey: key) } }
     private static func pref(_ key: String) -> Bool { demo ? true : (UserDefaults.standard.object(forKey: key) as? Bool ?? true) }
     @Published var flipped = false  // painel virado para mostrar os Ajustes
     @Published var launchAtLogin = SMAppService.mainApp.status == .enabled

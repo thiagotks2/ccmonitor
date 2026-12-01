@@ -27,6 +27,10 @@ struct CacheInfo: Equatable {
         return fraction <= 0.2 ? L.t("esfriando", "cooling") : L.t("quente", "warm")
     }
     var ttlText: String { Self.duration(ttl) }
+    /// Texto curto para listas: "quente · 47min" / "frio há 15min".
+    var shortText: String {
+        isWarm ? "\(label) · \(Self.duration(remaining))" : L.t("frio há \(Self.duration(-remaining))", "cold \(Self.duration(-remaining)) ago")
+    }
 
     private var clock: String {
         let f = DateFormatter()
@@ -37,9 +41,6 @@ struct CacheInfo: Equatable {
     var expiryLine: String {
         isWarm ? L.t("Esfria às \(clock) · em \(Self.duration(remaining))", "Cools at \(clock) · in \(Self.duration(remaining))")
                : L.t("Esfriou às \(clock) · há \(Self.duration(-remaining))", "Went cold at \(clock) · \(Self.duration(-remaining)) ago")
-    }
-    var ruleLine: String {
-        L.t("Cada mensagem renova o prazo de \(ttlText). Sem atividade, esfria.", "Each message renews the \(ttlText) window. Idle, it goes cold.")
     }
     var costLine: String? {
         recacheTokens.map { L.t("Se esfriar, a próxima mensagem reprocessa ~\($0 / 1000)k tokens.", "If cold, the next message reprocesses ~\($0 / 1000)k tokens.") }
@@ -87,6 +88,16 @@ struct Snapshot: Equatable {
     var fiveHour: Limit?
     var weekly: Limit?
     var active: SessionInfo? { sessions.first }
+}
+
+enum Dur {
+    /// Duração compacta para a barra de menu: "3d3h", "2h09", "47m".
+    static func compact(_ s: TimeInterval) -> String {
+        let m = max(0, Int(s) / 60)
+        if m >= 1440 { return "\(m / 1440)d\((m % 1440) / 60)h" }
+        if m >= 60 { return "\(m / 60)h" + String(format: "%02d", m % 60) }
+        return "\(m)m"
+    }
 }
 
 enum Heat {

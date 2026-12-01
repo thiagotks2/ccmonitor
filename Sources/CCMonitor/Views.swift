@@ -157,7 +157,6 @@ struct CacheTile: View {
                 MeterRow(title: L.t("Cache de prompt", "Prompt cache"), symbol: "flame", percent: c.fraction * 100,
                          tint: heatColor(c.heatPercent), tag: c.label, valueText: c.isWarm ? CacheInfo.duration(c.remaining) : "—")
                 caption(c.expiryLine, symbol: "clock")
-                caption(c.ruleLine, symbol: "arrow.clockwise")
                 if let cost = c.costLine { caption(cost, symbol: "bolt") }
                 if let st = c.statsLine { caption(st, symbol: "chart.bar") }
             } else {
@@ -184,18 +183,28 @@ struct LimitsTile: View {
     }
 }
 
+/// Outras sessões: ponto e texto na cor do cache de cada uma (cinza = sem dados de cache ainda).
 struct SessionsTile: View {
     let sessions: [SessionInfo]
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let repeated = Set(Dictionary(grouping: sessions, by: \.project).filter { $0.value.count > 1 }.keys)
+        VStack(alignment: .leading, spacing: 7) {
             Text(L.t("Outras sessões", "Other sessions")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
             ForEach(sessions) { x in
-                HStack(spacing: 8) {
-                    Circle().fill(x.cache.map { heatColor($0.heatPercent) } ?? Color.gray).frame(width: 8, height: 8)
-                    Text(x.project).lineLimit(1)
-                    Spacer()
-                    Text("\(Int(x.contextPercent))%").monospacedDigit().foregroundStyle(.secondary)
-                }.font(.system(size: 12))
+                let tint = x.cache.map { heatColor($0.heatPercent) }
+                HStack(spacing: 6) {
+                    Circle().fill(tint ?? Color.gray).frame(width: 7, height: 7)
+                    Text(x.project).font(.system(size: 12)).lineLimit(1)
+                    if repeated.contains(x.project) {  // mesmo projeto em várias sessões: diferencia pelo início do id
+                        Text(String(x.id.prefix(4))).font(.system(size: 9, design: .monospaced)).foregroundStyle(.tertiary)
+                    }
+                    Spacer(minLength: 4)
+                    if let c = x.cache {  // sem dados de cache: não mostra nada
+                        Text(c.shortText).font(.system(size: 10)).foregroundStyle(tint ?? Color.secondary).lineLimit(1)
+                    }
+                    Text("\(Int(x.contextPercent))%").font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
+                        .frame(width: 30, alignment: .trailing)
+                }
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading).glassTile()
@@ -313,6 +322,8 @@ struct PopoverView: View {
                 ToggleRow(title: L.t("5 horas", "5 hours"), isOn: $store.showFiveHour)
                 Divider()
                 ToggleRow(title: L.t("Semanal", "Weekly"), isOn: $store.showWeekly)
+                Divider()
+                ToggleRow(title: L.t("Cache (tempo restante)", "Cache (time left)"), isOn: $store.showCache)
                 Divider()
                 ToggleRow(title: L.t("Cor do ícone pelo cache", "Icon color by cache"), isOn: $store.showCacheTemp)
             }

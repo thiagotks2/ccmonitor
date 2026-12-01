@@ -29,12 +29,26 @@
 ## Features
 
 - **Context window** – how full the current conversation is, with the model and token counts, plus the **compaction history** of the session (how many times it was compacted, when, automatic or manual, and tokens before → after).
-- **Prompt cache temperature** – *warm* or *cold*, with the time left before it cools down, the rule behind it, what a cold restart would cost in tokens, and hit-rate / miss stats.
+- **Prompt cache temperature** – *warm* or *cold*, with the clock time and countdown until it cools down, what a cold restart would cost in tokens, and hit-rate / miss stats.
 - **5-hour and weekly limits** – percentage used, with the exact reset time (including the weekday for the weekly limit) and a countdown.
-- **A menu bar mascot that changes color** with the cache temperature (optional), plus your choice of which numbers appear next to it.
-- **Other sessions** – a quick list of your other recent Claude Code sessions.
+- **A configurable menu bar item** – a mascot that changes color with the cache temperature (optional) plus the numbers you choose: cache time left, context %, and the 5-hour / weekly usage with time until reset. See [The menu bar item](#the-menu-bar-item).
+- **Other sessions** – your other recent Claude Code sessions, each with its own cache temperature and time left. The cache info appears only for sessions that have run with the status line; the others just show their name and context %.
 - **Native look** – Liquid Glass tiles on macOS 26+ (with a translucent-material fallback on older systems), floating over the system blur with no window frame.
 - **Open at login** toggle, **English and Brazilian Portuguese** UI chosen automatically from your system language.
+
+## The menu bar item
+
+Open the **Settings** side of the panel to choose what is shown next to the mascot. Each item is a toggle:
+
+| Item | Shows |
+|---|---|
+| **Cache (time left)** | Time until the prompt cache goes cold (`47m`), or `cold`. Always the first item. |
+| **Context** | How full the context window is (`Ctx: 24%`). |
+| **5 hours** | Usage and time until the limit resets (`5h: 38% ↻2h09`). |
+| **Weekly** | Same for the weekly limit (`7d: 52% ↻3d3h`). |
+| **Icon color by cache** | Colors the mascot by cache temperature (a separate option from the items above). |
+
+With **more than one** item on, each gets a label (`Cache: 47m · Ctx: 24% · 5h: 38% ↻2h09 · 7d: 52% ↻3d3h`). With **only one**, just the value is shown (`47m`).
 
 ## Context is not cache
 
@@ -110,11 +124,13 @@ swift build -c release                  # compile
 scripts/package.sh                      # build/CCMonitor.app
 swift scripts/make-icon.swift           # regenerate Resources/AppIcon.icns
 swift scripts/make-menubar-strip.swift  # regenerate docs/images/menubar.png
+scripts/make-screenshots.sh             # regenerate the panel/settings screenshots (demo mode)
+scripts/codebase-symbols.sh             # compact inventory of files and symbols
 ```
 
 Two environment variables help while developing:
 
-- `CCMONITOR_DEMO=1` – shows fixed fake data (and a neutral backdrop behind the panel) so you can take clean screenshots. It never touches your settings.
+- `CCMONITOR_DEMO=1` – shows fixed fake data (and a neutral backdrop behind the panel) so you can take clean screenshots. It never touches your settings or saved preferences.
 - `CCMONITOR_DEBUG=1` – lets you drive the app from a shell: `notifyutil -p ccmonitor.toggle` opens/closes the panel and `notifyutil -p ccmonitor.flip` flips it.
 
 ```
@@ -127,8 +143,8 @@ Sources/CCMonitor/
 scripts/                           package.sh, status line script, icon and image generators
 ```
 
-Contributor/agent notes live in [`AGENTS.md`](AGENTS.md).
+Contributor/agent notes live in [`AGENTS.md`](AGENTS.md); `.agents/skills/` holds a codebase map and maintenance skills for AI coding agents. A Claude Code hook (`.claude/settings.json` → `scripts/hooks/remind-maintenance.sh`) reminds agents to keep the map and docs updated after editing code.
 
 ## Disclaimer
 
-CCMonitor is an independent project and is not affiliated with or endorsed by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic. The pixel mascot is original artwork inspired by the look of the Claude Code terminal.
+CCMonitor is an independent project and is not affiliated with or endorsed by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic. The pixel-monitor mascot and app icon are original artwork.

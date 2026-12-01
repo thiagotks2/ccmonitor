@@ -73,20 +73,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: barra de menu
 
-    private func shownPercents(_ s: Snapshot) -> [Double] {
-        var v: [Double] = []
-        if store.showContext, let c = s.active { v.append(c.contextPercent) }
-        if store.showFiveHour, let f = s.fiveHour { v.append(f.percent) }
-        if store.showWeekly, let w = s.weekly { v.append(w.percent) }
-        return v
-    }
-
+    /// Texto ao lado do ícone, na ordem: cache, contexto, 5h, semanal.
+    /// Com mais de um item mostra rótulos ("Cache:", "5h:"…); com um só, apenas o valor.
     private func labelText(_ s: Snapshot) -> String {
-        var parts: [String] = []
-        if store.showContext, let c = s.active { parts.append("\(Int(c.contextPercent))%") }
-        if store.showFiveHour, let f = s.fiveHour { parts.append("5h \(Int(f.percent))%") }
-        if store.showWeekly, let w = s.weekly { parts.append("7d \(Int(w.percent))%") }
-        return parts.joined(separator: " · ")
+        func limit(_ l: Limit?) -> String? {
+            guard let l else { return nil }
+            let left = l.resetsAt.map { " ↻" + Dur.compact($0.timeIntervalSinceNow) } ?? ""
+            return "\(Int(l.percent))%" + left
+        }
+        var items: [(label: String, value: String)] = []
+        if store.showCache, let c = s.active?.cache {
+            items.append(("Cache", c.isWarm ? Dur.compact(c.remaining) : L.t("frio", "cold")))
+        }
+        if store.showContext, let c = s.active { items.append(("Ctx", "\(Int(c.contextPercent))%")) }
+        if store.showFiveHour, let v = limit(s.fiveHour) { items.append(("5h", v)) }
+        if store.showWeekly, let v = limit(s.weekly) { items.append(("7d", v)) }
+        if items.count == 1 { return items[0].value }
+        return items.map { "\($0.label): \($0.value)" }.joined(separator: "  ·  ")
     }
 
     private func refresh() {
