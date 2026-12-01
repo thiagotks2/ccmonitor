@@ -1,50 +1,57 @@
-import SwiftUI
-import ServiceManagement
+import Combine
+import Foundation
+import os
 
+/// Estado observável do app (o que as views e a barra de menu mostram). Sem I/O próprio:
+/// dados, instalador, preferências e login item chegam injetados.
 @MainActor
 final class Store: ObservableObject {
-    static let demo = ProcessInfo.processInfo.environment["CCMONITOR_DEMO"] == "1"
-    @Published var snapshot = Store.demo ? Snapshot.demo() : Snapshot()
-    @Published var statusLine: StatusLineInstaller.State = Store.demo ? .ready : StatusLineInstaller.install()
-    @Published var statusLineDismissed = UserDefaults.standard.bool(forKey: "statusLineDismissed")
-    // O que aparece na barra de menu (persistido)
-    @Published var showContext = Store.pref("showContext") { didSet { Store.save(showContext, "showContext") } }
-    @Published var showFiveHour = Store.pref("showFiveHour") { didSet { Store.save(showFiveHour, "showFiveHour") } }
-    @Published var showWeekly = Store.pref("showWeekly") { didSet { Store.save(showWeekly, "showWeekly") } }
-    @Published var showCache = Store.pref("showCache") { didSet { Store.save(showCache, "showCache") } }
-    @Published var showCacheTemp = Store.pref("showCacheTemp") { didSet { Store.save(showCacheTemp, "showCacheTemp") } }
-    private static func save(_ v: Bool, _ key: String) { if !demo { UserDefaults.standard.set(v, forKey: key) } }
-    private static func pref(_ key: String) -> Bool { demo ? true : (UserDefaults.standard.object(forKey: key) as? Bool ?? true) }
+    @Published private(set) var snapshot: Snapshot
+    @Published private(set) var statusLine: StatusLineInstaller.State
+    @Published private(set) var statusLineDismissed: Bool
+    @Published var menuBar: MenuBarPreferences { didSet { preferences.saveMenuBar(menuBar) } }
     @Published var flipped = false  // painel virado para mostrar os Ajustes
-    @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @Published private(set) var launchAtLogin: Bool
 
-    func resolveStatusLine(_ r: StatusLineInstaller.Resolution) { statusLine = StatusLineInstaller.install(resolution: r) }
+    private let provider: SnapshotProviding
+    private let installer: StatusLineInstalling
+    private let preferences: PreferencesStoring
+    private let loginItem: LoginItemControlling
+    private let log = Logger(subsystem: "io.github.thiagotks2.ccmonitor", category: "store")
+
+    init(provider: SnapshotProviding, installer: StatusLineInstalling, preferences: PreferencesStoring, loginItem: LoginItemControlling,
+         snapshot: Snapshot = Snapshot(), statusLine: StatusLineInstaller.State) {
+        self.provider = provider
+        self.installer = installer
+        self.preferences = preferences
+        self.loginItem = loginItem
+        self.snapshot = snapshot
+        self.statusLine = statusLine
+        statusLineDismissed = preferences.statusLineDismissed
+        menuBar = preferences.loadMenuBar()
+        launchAtLogin = loginItem.isEnabled
+    }
+
+    /// Recarrega os dados (leitura de disco fora da main thread). O snapshot é sempre republicado:
+    /// as views calculam tempos restantes ao desenhar e precisam redesenhar a cada ciclo.
+    func refresh() async {
+        // Claude Code instalado depois do CCMonitor: configura a status line sem precisar reabrir o app.
+        if statusLine == .noClaudeCode { statusLine = installer.install(resolution: nil) }
+        let provider = provider
+        snapshot = await Task.detached { provider.load() }.value
+    }
+
+    func resolveStatusLine(_ resolution: StatusLineInstaller.Resolution) {
+        statusLine = installer.install(resolution: resolution)
+    }
+
     func dismissStatusLine() {
         statusLineDismissed = true
-        UserDefaults.standard.set(true, forKey: "statusLineDismissed")
+        preferences.statusLineDismissed = true
     }
 
     func setLaunchAtLogin(_ on: Bool) {
-        do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch {}
-        launchAtLogin = SMAppService.mainApp.status == .enabled
-    }
-    private let source = DataSource()
-    private var timer: Timer?
-
-    init() {
-        if Store.demo { return }  // modo demo: dados fixos, sem leitura nem timer
-        refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
-        }
-    }
-    func refresh() {
-        // Claude Code instalado depois do CCMonitor: configura a status line sem precisar reabrir o app.
-        if statusLine == .noClaudeCode, !Store.demo { statusLine = StatusLineInstaller.install() }
-        let s = source
-        Task.detached {
-            let snap = s.load()
-            await MainActor.run { self.snapshot = snap }
-        }
+        do { try loginItem.setEnabled(on) } catch { log.error("Launch at login failed: \(error.localizedDescription, privacy: .public)") }
+        launchAtLogin = loginItem.isEnabled
     }
 }

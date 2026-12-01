@@ -289,8 +289,6 @@ struct NoClaudeCodeTile: View {
     }
 }
 
-func isConflict(_ st: StatusLineInstaller.State) -> Bool { if case .conflict = st { return true }; return false }
-
 /// Botão flutuante de vidro (como "Editar Controles" da Central de Controle).
 struct PillButton: View {
     let title: String
@@ -358,7 +356,7 @@ struct PopoverView: View {
             } else {
                 NoSessionTile()
             }
-            LimitsTile(s: s, hint: (s.fiveHour == nil && s.weekly == nil && !isConflict(store.statusLine)) ? limitsHint(store.statusLine) : nil)
+            LimitsTile(s: s, hint: (s.fiveHour == nil && s.weekly == nil && !store.statusLine.isConflict) ? limitsHint(store.statusLine) : nil)
             if case .conflict(let cmd) = store.statusLine, !store.statusLineDismissed {
                 ConflictTile(command: cmd, store: store)
             }
@@ -372,15 +370,15 @@ struct PopoverView: View {
         VStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L.t("Mostrar na barra de menu", "Show in menu bar")).font(.system(size: 13, weight: .semibold))
-                ToggleRow(title: L.t("Contexto", "Context"), isOn: $store.showContext)
+                ToggleRow(title: L.t("Contexto", "Context"), isOn: $store.menuBar.showContext)
                 Divider()
-                ToggleRow(title: L.t("5 horas", "5 hours"), isOn: $store.showFiveHour)
+                ToggleRow(title: L.t("5 horas", "5 hours"), isOn: $store.menuBar.showFiveHour)
                 Divider()
-                ToggleRow(title: L.t("Semanal", "Weekly"), isOn: $store.showWeekly)
+                ToggleRow(title: L.t("Semanal", "Weekly"), isOn: $store.menuBar.showWeekly)
                 Divider()
-                ToggleRow(title: L.t("Cache (tempo restante)", "Cache (time left)"), isOn: $store.showCache)
+                ToggleRow(title: L.t("Cache (tempo restante)", "Cache (time left)"), isOn: $store.menuBar.showCache)
                 Divider()
-                ToggleRow(title: L.t("Cor do ícone pelo cache", "Icon color by cache"), isOn: $store.showCacheTemp)
+                ToggleRow(title: L.t("Cor do ícone pelo cache", "Icon color by cache"), isOn: $store.menuBar.showCacheTemp)
             }
             .padding(14).frame(maxWidth: .infinity, alignment: .leading).glassTile()
 

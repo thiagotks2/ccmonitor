@@ -11,7 +11,9 @@ final class FloatingPanel: NSPanel {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let store = Store()
+    let env = AppEnvironment()
+    private var services: AppComposition.Services!
+    var store: Store { services.store }
     private var item: NSStatusItem!
     private var panel: FloatingPanel!
     private var host: NSHostingController<PopoverView>!
@@ -20,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastHidden = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        services = AppComposition.makeServices(env)
         NSApp.setActivationPolicy(.accessory)  // sem ícone no Dock
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -45,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in self?.hide() }
         }
         // Gatilho de teste (só com CCMONITOR_DEBUG=1): `notifyutil -p ccmonitor.toggle`
-        if ProcessInfo.processInfo.environment["CCMONITOR_DEBUG"] == "1" || Store.demo {
+        if env.debugHooksEnabled {
             var token: Int32 = 0
             notify_register_dispatch("ccmonitor.toggle", &token, .main) { [weak self] _ in
                 Task { @MainActor in self?.toggle() }
@@ -73,29 +76,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: barra de menu
 
-    /// Texto ao lado do ícone, na ordem: cache, contexto, 5h, semanal.
-    /// Com mais de um item mostra rótulos ("Cache:", "5h:"…); com um só, apenas o valor.
-    private func labelText(_ s: Snapshot) -> String {
-        func limit(_ l: Limit?) -> String? {
-            guard let l else { return nil }
-            let left = l.resetsAt.map { " ↻" + Dur.compact($0.timeIntervalSinceNow) } ?? ""
-            return "\(Int(l.percent))%" + left
-        }
-        var items: [(label: String, value: String)] = []
-        if store.showCache, let c = s.active?.cache {
-            items.append(("Cache", c.isWarm ? Dur.compact(c.remaining) : L.t("frio", "cold")))
-        }
-        if store.showContext, let c = s.active { items.append(("Ctx", "\(Int(c.contextPercent))%")) }
-        if store.showFiveHour, let v = limit(s.fiveHour) { items.append(("5h", v)) }
-        if store.showWeekly, let v = limit(s.weekly) { items.append(("7d", v)) }
-        if items.count == 1 { return items[0].value }
-        return items.map { "\($0.label): \($0.value)" }.joined(separator: "  ·  ")
-    }
-
     private func refresh() {
         let s = store.snapshot
-        item.button?.image = Mascot.menuBarImage(body: store.showCacheTemp ? s.active?.cache.map { NSColor(heatColor($0.heatPercent)) } : nil)
-        let t = labelText(s)
+        item.button?.image = Mascot.menuBarImage(body: store.menuBar.showCacheTemp ? s.active?.cache.map { NSColor(heatColor($0.heatPercent)) } : nil)
+        let t = MenuBarLabel.text(s, store.menuBar)
         item.button?.title = t.isEmpty ? "" : " " + t
         if panel.isVisible { DispatchQueue.main.async { self.reposition() } }
     }
@@ -104,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Teste: lê "x y" (pontos, a partir do canto superior esquerdo do painel) de ~/.ccmonitor/debug-click e clica ali.
     private func debugClick() {
-        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".ccmonitor/debug-click")
+        let url = env.paths.debugClickFile
         guard let t = try? String(contentsOf: url, encoding: .utf8) else { return }
         let n = t.split(separator: " ").compactMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
         guard n.count == 2 else { return }
@@ -126,7 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Demo (screenshots): janela com degradê neutro atrás do painel, para o vidro ter o que desfocar.
     private func showDemoBackdrop() {
-        guard Store.demo, backdrop == nil, let scr = NSScreen.main else { return }
+        guard env.isDemo, backdrop == nil, let scr = NSScreen.main else { return }
         let r = NSRect(x: scr.frame.maxX - 780, y: scr.visibleFrame.maxY - 1100, width: 780, height: 1100)
         let w = NSWindow(contentRect: r, styleMask: .borderless, backing: .buffered, defer: false)
         w.level = .floating
@@ -152,10 +136,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Demo: grava o frame do painel (coordenadas de tela, origem no topo) para o screencapture.
     private func writeDemoFrame() {
-        guard Store.demo, let scr = NSScreen.main else { return }
+        guard env.isDemo, let scr = NSScreen.main else { return }
         let f = panel.frame
         let t = "\(Int(f.minX)) \(Int(scr.frame.height - f.maxY)) \(Int(f.width)) \(Int(f.height))"
-        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".ccmonitor/demo-frame.txt")
+        let url = env.paths.demoFrameFile
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? t.write(to: url, atomically: true, encoding: .utf8)
     }
