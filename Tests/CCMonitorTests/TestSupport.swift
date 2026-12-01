@@ -66,3 +66,33 @@ enum Fixtures {
         "{\"type\": \"system\", \"subtype\": \"compact_boundary\", \"timestamp\": \"\(ts)\", \"compactMetadata\": {\"trigger\": \"\(trigger)\", \"preTokens\": \(pre), \"postTokens\": \(post)}}\n"
     }
 }
+
+// MARK: - Dublês do Store
+
+final class FakeInstaller: StatusLineInstalling, @unchecked Sendable {
+    var result: StatusLineInstaller.State
+    private(set) var calls: [StatusLineInstaller.Resolution?] = []
+    init(result: StatusLineInstaller.State = .ready) { self.result = result }
+    func install(resolution: StatusLineInstaller.Resolution?) -> StatusLineInstaller.State {
+        calls.append(resolution)
+        return result
+    }
+}
+
+final class FakeProvider: SnapshotProviding, @unchecked Sendable {
+    var snapshot: Snapshot
+    private(set) var loads = 0
+    init(_ snapshot: Snapshot = Snapshot()) { self.snapshot = snapshot }
+    func load() -> Snapshot { loads += 1; return snapshot }
+}
+
+final class FakeLoginItem: LoginItemControlling {
+    struct Failure: Error {}
+    var isEnabled: Bool
+    var failing = false
+    init(isEnabled: Bool = false) { self.isEnabled = isEnabled }
+    func setEnabled(_ on: Bool) throws {
+        if failing { throw Failure() }
+        isEnabled = on
+    }
+}
