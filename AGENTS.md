@@ -24,6 +24,12 @@ janela de contexto da sessão atual (frio → quente), limite de 5 horas e limit
 - Nunca criar commits sem o usuário pedir.
 
 ## Desenvolvimento
-- `CCMONITOR_DEMO=1`: dados fictícios + fundo neutro (usado para gerar `docs/images/`). Nunca mexe nas configurações do usuário.
+- `CCMONITOR_DEMO=1`: dados fictícios + fundo neutro (usado para gerar `docs/images/` via `scripts/make-screenshots.sh`). Nunca mexe nas configurações nem grava preferências.
+- Hook (`.claude/settings.json`): `scripts/hooks/remind-maintenance.sh` lembra de atualizar o mapa/docs após editar `Sources/`, `scripts/` ou `Package.swift`.
 - `CCMONITOR_DEBUG=1`: `notifyutil -p ccmonitor.toggle` abre/fecha o painel; `ccmonitor.flip` gira; `ccmonitor.click` clica em "x y" gravado em `~/.ccmonitor/debug-click`.
 - Bundle ID: `io.github.thiagotks2.ccmonitor` (não usar domínios pessoais/corporativos em arquivos públicos).
+
+## Manutenção (obrigatório ao mexer no código)
+- Antes de buscar/ler código: leia a skill `ccmonitor-codebase-map` (`.agents/skills/`) — mapa de arquivos, fluxo de dados e armadilhas.
+- Depois de qualquer mudança em código: siga `update-codebase-map` (atualiza o mapa; `scripts/codebase-symbols.sh` ajuda a conferir).
+- Depois de qualquer recurso novo ou mudança visível: siga `update-docs-readme` (README em inglês, `docs/`, imagens via `scripts/make-screenshots.sh`).
