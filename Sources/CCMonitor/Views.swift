@@ -345,8 +345,6 @@ struct PopoverView: View {
             .padding(16).frame(width: 316)
     }
 
-    private func flip() { withAnimation(.easeInOut(duration: 0.55)) { store.flipped.toggle() } }
-
     private var frontFace: some View {
         let s = store.snapshot
         return VStack(spacing: 10) {
@@ -362,7 +360,7 @@ struct PopoverView: View {
             }
             if case .noClaudeCode = store.statusLine { NoClaudeCodeTile() }
             if !s.others.isEmpty { SessionsTile(sessions: s.others) }
-            PillButton(title: L.t("Ajustes", "Settings"), action: flip)
+            PillButton(title: L.t("Ajustes", "Settings"), action: store.flip)
         }
     }
 
@@ -397,8 +395,13 @@ struct PopoverView: View {
             }
             .buttonStyle(.plain).keyboardShortcut("q")
 
-            PillButton(title: L.t("Concluído", "Done"), action: flip)
+            PillButton(title: L.t("Concluído", "Done"), action: store.flip)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
+}
+
+extension Store {
+    /// Gira o painel entre a frente e os Ajustes (com animação).
+    func flip() { withAnimation(.easeInOut(duration: 0.55)) { flipped.toggle() } }
 }
