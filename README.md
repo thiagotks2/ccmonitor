@@ -125,6 +125,7 @@ Claude Code ──session transcripts─▶ ~/.claude/projects/*/<id>.jsonl   (c
 
 ```bash
 swift build -c release                  # compile
+scripts/test.sh                         # run the test suite
 scripts/package.sh                      # build/CCMonitor.app
 swift scripts/make-icon.swift           # regenerate Resources/AppIcon.icns
 swift scripts/make-menubar-strip.swift  # regenerate docs/images/menubar.png
@@ -139,12 +140,15 @@ Two environment variables help while developing:
 
 ```
 Sources/CCMonitor/
-  main.swift / AppDelegate.swift   menu bar item + floating panel (NSStatusItem + NSPanel)
-  Views.swift                      SwiftUI tiles, flip animation
-  DataSource.swift, Model.swift    status line + transcript parsing, cache/compaction models
-  StatusLineInstaller.swift        sets up the status line (combine / replace)
-  Mascot.swift, L10n.swift         menu bar icon drawing, English / pt-BR strings
-scripts/                           package.sh, status line script, icon and image generators
+  Model/          plain data types (sessions, cache, limits, compaction)
+  Data/           status line / transcript readers, process scan, status line installer
+  Presentation/   localized text, durations, menu bar label, heat scale (pure, testable)
+  Support/        paths, environment flags, preferences, L10n, demo data
+  Views/          SwiftUI tiles, components, flip animation
+  App/            AppDelegate, menu bar item, floating panel, composition root, mascot
+  Store.swift     observable UI state (dependencies are injected)
+Tests/CCMonitorTests/   Swift Testing suite
+scripts/                package.sh, status line script, icon and image generators
 ```
 
 Contributor/agent notes live in [`AGENTS.md`](AGENTS.md); `.agents/skills/` holds a codebase map and maintenance skills for AI coding agents. A Claude Code hook (`.claude/settings.json` → `scripts/hooks/remind-maintenance.sh`) reminds agents to keep the map and docs updated after editing code.

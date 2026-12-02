@@ -5,7 +5,7 @@ description: Map of the CCMonitor codebase (files, responsibilities, data flow, 
 
 # CCMonitor codebase map
 
-macOS menu bar app (Swift 5.9 package, SwiftUI + AppKit, macOS 14+, **no dependencies**) that shows Claude Code's context window, prompt-cache temperature, compaction history and 5h/weekly limits. ~1.2k lines total.
+macOS menu bar app (Swift 5.9 package, SwiftUI + AppKit, macOS 14+, **no dependencies**) that shows Claude Code's context window, prompt-cache temperature, compaction history and 5h/weekly limits. ~2k lines of app code + a Swift Testing suite (`Tests/CCMonitorTests`).
 Keep this map current: see skill `update-codebase-map`. Quick re-inventory: `scripts/codebase-symbols.sh`.
 
 ## Data flow
@@ -17,20 +17,17 @@ Claude Code ─transcripts───────▶ ~/.claude/projects/*/<id>.jso
               DataSource.load() ◀── polled every 3 s by Store ──▶ Snapshot ──▶ AppDelegate (menu bar) + PopoverView (panel)
 ```
 
-## Files (Sources/CCMonitor/)
+## Files (Sources/CCMonitor/) — layered: Model → Data → Presentation → Views, composed in App
 
-| File | Responsibility | Key symbols |
+| Folder / file | Responsibility | Key symbols |
 |---|---|---|
-| `main.swift` | AppKit entry (no SwiftUI `App`, avoids empty windows on reopen) | `MainActor.assumeIsolated { … app.run() }` |
-| `AppDelegate.swift` | `NSStatusItem` (mascot + text), borderless transparent `NSPanel`, show/hide/position, reopen handler, demo backdrop, debug hooks | `FloatingPanel`, `AppDelegate`: `applicationDidFinishLaunching`, `refresh`, `show/hide/reposition`, `labelText` (menu bar text; order: Cache, Ctx, 5h, 7d; labels like `Cache:` only when more than one item is on, a single item shows just the value), `showDemoBackdrop`, `writeDemoFrame`, `debugClick` |
-| `Store.swift` | `ObservableObject` app state: snapshot (3 s timer), prefs (persisted in UserDefaults), flip state, login item, status line state | `Store`: `snapshot`, `statusLine`, `statusLineDismissed`, `showContext/showFiveHour/showWeekly/showCache/showCacheTemp`, `flipped`, `launchAtLogin`, `Store.save` (prefs write; skipped in demo mode), `resolveStatusLine`, `setLaunchAtLogin`, `Store.demo` |
-| `Model.swift` | Pure data types + formatting | `Limit`, `CacheInfo` (warm/cold, `fraction`, `heatPercent`, `label`, `expiryLine`, `costLine`, `statsLine`, `shortText`, `duration`), `Compaction`, `SessionInfo` (`cwd`, `live`), `Snapshot` (`active` = newest *live* session or nil; `others` = non-active with context > 0, max 3) (+ `Snapshot.demo()`), `Dur.compact` (menu bar durations "3d3h"/"2h09"/"47m"), `Heat` (legacy fill labels), `Model.pretty` (model id → "Sonnet 5.5") |
-| `LiveClaude.swift` | Which Claude Code sessions are open right now: scans user processes with libproc/sysctl (no spawn): `argv[0]`/exec path = `claude` (the native binary's `proc_name` is the *version*, e.g. "2.1.334" — never match on it), skips `--chrome-native-host` and `claude mcp`, reads each process `cwd` and `--resume <uuid>` | `LiveClaude.scan()`, `normalized` |
-| `DataSource.swift` | Reads status line JSONs + transcripts → `Snapshot`; marks sessions `live` | `load()`, `markLive` (each `claude` process covers the newest session of its cwd, or exactly `--resume <id>`), `cacheInfo`, `limit`, `lastUsage` (fallback context from transcript), `compaction(sid:)` (incremental scan of `compact_boundary`, cached per file offset), `transcriptURL` |
-| `StatusLineInstaller.swift` | Sets `statusLine` in `~/.claude/settings.json`; copies script; combine/replace flow | `install(resolution:)`, `State`, `Resolution` |
-| `Views.swift` | All SwiftUI: heat color scale, glass tiles, rows, flip container, popover | `heatColor`, `GlassTile`/`.glassTile()`, `IconBadge`, `HeatSlider`, `MeterRow`, `ContextTile`, `CacheTile`, `NoSessionTile` (shown instead of both when there is no live session), `LimitsTile`, `SessionsTile`, `ConflictTile`, `PillButton`, `ToggleRow`, `FlipContainer`, `PopoverView` (`frontFace`/`backFace`), `limitDetail`, `compactionText`, `limitsHint`, `resetText`, `caption` |
-| `Mascot.swift` | Pixel monitor grid (X frame/stand, d screen, E eyes; same grid as `scripts/make-icon.swift` and `make-menubar-strip.swift` — keep the three in sync) + menu bar `NSImage` (frame/stand/eyes color = cache temperature, screen dark) | `Mascot.menuBarImage(body:)` |
-| `L10n.swift` | Language: pt-* → Portuguese else English | `L.t("pt", "en")` — **all user-visible strings go through it** |
+| `Model/` | Pure data types, **no I/O and no UI text** (one per file) | `Limit`, `CacheInfo` (warm/cold math, `remaining(at:)`/`isWarm(at:)`/`fraction(at:)`/`heatPercent(at:)`, `parseTTL`), `Compaction`, `SessionInfo`, `Snapshot` (`active` = newest *live* session or nil; `others` = non-active with context > 0, max 3), `Model.pretty` (model id → "Sonnet 5.5") |
+| `Data/` | Everything that reads the outside world, split by job, behind protocols | `SnapshotProviding` (+ `DemoSnapshotProvider`), `DataSource` (only composes), `StatusLinePayload` (Codable, lenient, + `EpochDate`; maps to `Limit`/`CacheInfo`), `StatusLineReader` (`~/.ccmonitor/sessions`), `TranscriptReader` (`lastUsage`, fallback sessions, `transcriptURL`), `CompactionScanner` (incremental `compact_boundary` scan, lock), `LiveSessionMarker` (marks `live` using a `ProcessScanning`), `ProcessScanning`/`ClaudeProcess`, `SystemProcessScanner` (libproc/sysctl; `argv[0]`/exec path = `claude`, never match `proc_name` — the native binary's is the *version*), `StatusLineInstaller` (+ `StatusLineInstalling`; `State`, `Resolution`), `DataSourceConfig` (ages, windows, byte sizes) |
+| `Presentation/` | Pure, localized text/formatting; clock injectable (`now:`) | `Dur` (`compact` for the menu bar "3d3h"/"2h09"/"47m", `readable` for tiles), `CacheInfo+Text` (label, expiryLine, costLine, statsLine), `LimitText` (resetText/detail), `CompactionText`, `StatusLineHint`, `DateText.clock`, `MenuBarLabel.text(snapshot, prefs)` (order Cache, Ctx, 5h, 7d; labels only when >1 item), `HeatScale.hue` |
+| `Support/` | Cross-cutting | `AppPaths` (all paths from one `home`), `AppEnvironment` (`CCMONITOR_DEMO/DEBUG/HOME`, read once), `FS`/`ISODate`, `Preferences` (`MenuBarPreferences`, `PreferencesStoring`, `UserDefaultsPreferences`, `InMemoryPreferences`), `LoginItemControlling`, `RepeatingTask` (the 3 s poll), `DemoData` (`Snapshot.demo()`), `L10n` (`L.t("pt","en")`) |
+| `Store.swift` | `ObservableObject` UI state; **receives** provider/installer/preferences/login item; no timer, no disk | `snapshot`, `statusLine`, `statusLineDismissed`, `menuBar` (persisted on change), `flipped`, `launchAtLogin`, `refresh() async`, `resolveStatusLine`, `dismissStatusLine`, `setLaunchAtLogin` |
+| `App/` | AppKit/ServiceManagement glue | `main.swift` (AppKit entry, no SwiftUI `App`), `AppDelegate` (wiring only), `AppComposition.makeServices(env)` (real vs demo implementations, starts polling), `MenuBarController` (`NSStatusItem`, mascot + text), `PanelController` (+ `FloatingPanel`: show/hide/position/close-on-outside-click), `DemoStaging` (screenshot backdrop/frame), `DebugHooks` (`notifyutil` hooks), `SMLoginItem`, `Mascot` (pixel grid + menu bar `NSImage`; same grid as `scripts/make-icon.swift` and `make-menubar-strip.swift` — keep the three in sync) |
+| `Views/` | SwiftUI only | `PopoverView` (front) + `SettingsFace` (back) + `Store.flip()`; `Components/` (`GlassTile`, `IconBadge`, `HeatSlider`, `MeterRow`, `Caption`, `PillButton`, `ToggleRow`, `FlipContainer`, `heatColor`); `Tiles/` (`ContextTile`, `CacheTile`, `NoSessionTile`, `LimitsTile`, `SessionsTile`, `ConflictTile` (closures, not Store), `NoClaudeCodeTile`) |
 
 ## Other files
 
@@ -44,15 +41,22 @@ Claude Code ─transcripts───────▶ ~/.claude/projects/*/<id>.jso
 
 | Task | Go to |
 |---|---|
-| New number/field from the status line JSON | `DataSource.load` (+ parse helper) → type in `Model.swift` → tile in `Views.swift` → `Snapshot.demo()` |
-| New tile or row in the panel | `Views.swift` (new struct) → add to `PopoverView.frontFace` |
-| New setting / menu bar option | `Store.swift` (persisted `@Published`) → `PopoverView.backFace` (`ToggleRow`) → consumer (`AppDelegate.refresh/labelText`) |
-| Menu bar text / icon | `AppDelegate.refresh`, `labelText`, `Dur.compact` (Model.swift), `Mascot.swift`; the toggles are in `PopoverView.backFace` |
-| Color / temperature scale | `Views.swift: heatColor`; `CacheInfo.heatPercent/label` in `Model.swift`; `scripts/make-menubar-strip.swift` copies the scale (keep in sync) |
-| Panel position/behavior (open, close, focus) | `AppDelegate.show/hide/reposition` |
-| Status line setup / conflicts | `StatusLineInstaller.swift`, `ConflictTile`, `scripts/statusline-capture.sh` |
-| Strings / languages | `L.t(...)` at the use site (`L10n.swift` only picks the language) |
-| Compaction info | `DataSource.compaction`, `Compaction`, `compactionText` |
+| New number/field from the status line JSON | `Data/StatusLinePayload.swift` (field + mapping) → type in `Model/` → `StatusLineReader` if it feeds a session → tile in `Views/Tiles/` → `Snapshot.demo()` → a test in `StatusLinePayloadTests`/`StatusLineReaderTests` |
+| New tile or row in the panel | `Views/Tiles/` (new struct) → add to `PopoverView.frontFace`; put its text logic in `Presentation/` and test it |
+| New setting / menu bar option | `MenuBarPreferences` (+ `UserDefaultsPreferences` keys) → `SettingsFace` (`ToggleRow`) → consumer (`MenuBarLabel`, `MenuBarController`) |
+| Menu bar text / icon | `Presentation/MenuBarLabel.swift`, `Dur.compact`, `App/MenuBarController.swift`, `App/Mascot.swift` |
+| Color / temperature scale | `Presentation/HeatScale.swift` (+ `Views/Components/HeatColor.swift`); `CacheInfo.maxHeat/coolingFraction`; `scripts/make-menubar-strip.swift` copies the scale (keep in sync) |
+| Panel position/behavior (open, close, focus) | `App/PanelController.swift` |
+| Status line setup / conflicts | `Data/StatusLineInstaller.swift`, `Views/Tiles/ConflictTile.swift`, `scripts/statusline-capture.sh` |
+| Which sessions count as open | `Data/SystemProcessScanner.swift` (detection) / `Data/LiveSessionMarker.swift` (matching rule) |
+| Strings / languages | `L.t(...)` at the use site (`Support/L10n.swift` only picks the language) |
+| Compaction info | `Data/CompactionScanner.swift`, `Model/Compaction.swift`, `Presentation/CompactionText.swift` |
+| Limits (ages, window sizes, byte sizes) | `Data/DataSourceConfig.swift` |
+| New data source / fake for a test | implement `SnapshotProviding` / `ProcessScanning` / `StatusLineInstalling` / `PreferencesStoring` / `LoginItemControlling`; wire it in `App/AppComposition.swift` |
+
+## Tests
+
+`scripts/test.sh` (Swift Testing, `@testable import CCMonitor`; ~125 tests). Plain `swift test` fails with only the Command Line Tools selected (macro plugin not found) — the script points at Xcode's plugin without `sudo xcode-select`. Fakes and fixtures are in `Tests/CCMonitorTests/TestSupport.swift` (`TempHome` = isolated home dir, `FakeProcessScanner/Installer/Provider/LoginItem`, `Fixtures`). Tests are language-agnostic (they compare against `L.t(...)`), so they pass in pt-BR and en. Rule: logic that can be tested without AppKit/SwiftUI belongs in `Model/`, `Data/`, `Presentation/` or `Support/`, not in a view or controller.
 
 ## Data contract (observed, undocumented → may change)
 
@@ -63,6 +67,7 @@ Claude Code ─transcripts───────▶ ~/.claude/projects/*/<id>.jso
 ## Gotchas (learned the hard way)
 
 - **No `@State` / `@Observable` / `@Bindable` macros**: this toolchain lacks the SwiftUIMacros plugin (build error). Use `ObservableObject` + `@Published` (state lives in `Store`).
+- **Views read the clock when they draw** (cache countdown): `Store.refresh()` republishes the snapshot every 3 s on purpose, even if equal — do not add an "only if changed" check.
 - **Hit-testing & 3D**: `FlipContainer` applies `rotation3DEffect` only while animating (angle ≠ 0/180); at rest faces are untransformed, otherwise controls on the back are untouchable. The **front dictates the size**; the back is an `.overlay` — never give the back `maxHeight: .infinity` outside an overlay (panel grows to 4000 pt).
 - Panel is a transparent `NSPanel`; only `glassTile()` surfaces are visible. Closing: global mouse monitor, `Esc`, `didResignActive`. Don't close on `didResignKey` (closes instantly on open).
 - Fixed fallback context window is 200k; real size comes from the status line.
@@ -74,10 +79,10 @@ Claude Code ─transcripts───────▶ ~/.claude/projects/*/<id>.jso
 
 ## Token-saving tips
 
-- Start from this map; use `grep -n "struct Name" Sources/CCMonitor/Views.swift` then `Read` with `offset/limit` (Views.swift is the largest file, ~350 lines).
+- Start from this map; files are small (the largest is `Data/StatusLineInstaller.swift`/`App/PanelController.swift`, ~110 lines) — just read the one you need.
 - Don't read `.build/`, `build/`, `Resources/*.icns` or `docs/images/*.png` unless the task is about them (images are large).
 - `docs/*` and `README.md` are summaries of this code; don't read them to learn the code.
 
 - Security notes: `~/.ccmonitor` is 700 / files 600 (script uses `umask 077`, installer re-applies); `session_id` is sanitized before becoming a filename; each settings.json change makes a dated backup `settings.json.bak-ccmonitor-<date>`.
-- No Claude Code (`~/.claude` missing): `StatusLineInstaller.State.noClaudeCode` → `NoClaudeCodeTile` (Views.swift); `Store.refresh` retries install every poll while in that state. `CCMONITOR_HOME` (debug only) overrides the home used by the installer.
-- Session liveness: files from the status line never say a session ended (`exit`), so "active" = a `claude` process exists in the session cwd (`LiveClaude`). No live session → context/cache tiles and menu bar ctx/cache items disappear, limits stay. Sessions with 0 context never appear under "Other sessions" (and don't take one of the 3 slots); an empty list hides the tile.
+- No Claude Code (`~/.claude` missing): `StatusLineInstaller.State.noClaudeCode` → `NoClaudeCodeTile` (Views.swift); `Store.refresh()` retries install every poll while in that state. `CCMONITOR_HOME` (debug only) overrides the home for *everything* (`AppPaths`: installer and data), via `AppEnvironment`.
+- Session liveness: files from the status line never say a session ended (`exit`), so "active" = a `claude` process exists in the session cwd (`SystemProcessScanner` + `LiveSessionMarker`). No live session → context/cache tiles and menu bar ctx/cache items disappear, limits stay. Sessions with 0 context never appear under "Other sessions" (and don't take one of the 3 slots); an empty list hides the tile.
