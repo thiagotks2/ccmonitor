@@ -17,12 +17,7 @@ extension CacheInfo {
     }
     var shortText: String { shortText() }
 
-    private var clock: String {
-        let f = DateFormatter()
-        f.locale = Locale.current
-        f.setLocalizedDateFormatFromTemplate(Calendar.current.isDateInToday(expiresAt) ? "jmm" : "EEEjmm")
-        return f.string(from: expiresAt)
-    }
+    private var clock: String { DateText.clock(expiresAt) }
     func expiryLine(at now: Date = Date()) -> String {
         let r = remaining(at: now)
         return isWarm(at: now) ? L.t("Esfria às \(clock) · em \(Dur.readable(r))", "Cools at \(clock) · in \(Dur.readable(r))")
