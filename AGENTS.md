@@ -38,3 +38,4 @@ janela de contexto da sessão atual (frio → quente), limite de 5 horas e limit
 - Antes de buscar/ler código: leia a skill `ccmonitor-codebase-map` (`.agents/skills/`) — mapa de arquivos, fluxo de dados e armadilhas.
 - Depois de qualquer mudança em código: siga `update-codebase-map` (atualiza o mapa; `scripts/codebase-symbols.sh` ajuda a conferir).
 - Depois de qualquer recurso novo ou mudança visível: siga `update-docs-readme` (README em inglês, `docs/`, imagens via `scripts/make-screenshots.sh`).
+- Depois de qualquer mudança em código do app: siga `deploy-local-app` (empacota, instala em `~/Applications`, para o app em execução e abre a versão nova).

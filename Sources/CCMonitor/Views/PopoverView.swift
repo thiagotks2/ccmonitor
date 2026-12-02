@@ -16,7 +16,7 @@ struct PopoverView: View {
                 ContextTile(session: active)
                 CacheTile(session: active)
             } else {
-                NoSessionTile()
+                NoSessionTile(onReload: { Task { await store.refresh() } })
             }
             LimitsTile(s: snapshot, hint: StatusLineHint.limitsHint(snapshot: snapshot, state: store.statusLine))
             if case .conflict(let command) = store.statusLine, !store.statusLineDismissed {

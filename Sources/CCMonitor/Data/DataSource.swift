@@ -7,6 +7,7 @@ final class DataSource: SnapshotProviding, @unchecked Sendable {
     private let transcripts: TranscriptReader
     private let compactions: CompactionScanner
     private let marker: LiveSessionMarker
+    private let liveGrace: LiveGrace
 
     init(paths: AppPaths = AppPaths(), config: DataSourceConfig = DataSourceConfig(),
          scanner: ProcessScanning = SystemProcessScanner(), now: @escaping () -> Date = Date.init) {
@@ -14,6 +15,7 @@ final class DataSource: SnapshotProviding, @unchecked Sendable {
         transcripts = TranscriptReader(projectsDir: paths.projectsDir, config: config, now: now)
         compactions = CompactionScanner(chunkBytes: config.compactionChunkBytes)
         marker = LiveSessionMarker(scanner: scanner)
+        liveGrace = LiveGrace(grace: config.liveGrace, now: now)
     }
 
     func load() -> Snapshot {
@@ -22,7 +24,7 @@ final class DataSource: SnapshotProviding, @unchecked Sendable {
         for s in transcripts.sessions(excluding: Set(byId.keys)) { byId[s.id] = s }
 
         var snapshot = Snapshot(fiveHour: fromStatusLine.fiveHour, weekly: fromStatusLine.weekly)
-        snapshot.sessions = marker.mark(byId.values.sorted { $0.updated > $1.updated })
+        snapshot.sessions = liveGrace.apply(marker.mark(byId.values.sorted { $0.updated > $1.updated }))
         if let i = snapshot.sessions.firstIndex(where: { $0.live }) {
             snapshot.sessions[i].compaction = transcripts.transcriptURL(for: snapshot.sessions[i].id).flatMap(compactions.scan)
         }

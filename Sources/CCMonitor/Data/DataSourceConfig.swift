@@ -6,6 +6,8 @@ struct DataSourceConfig {
     var sessionMaxAge: TimeInterval = 12 * 3600
     /// Transcripts mais velhos que isto não entram no fallback.
     var transcriptMaxAge: TimeInterval = 6 * 3600
+    /// Quanto tempo uma sessão que estava viva continua viva após um scan que não a encontrou (falhas transitórias).
+    var liveGrace: TimeInterval = 30
     /// Janela de contexto assumida quando a status line não informa.
     var defaultWindow = 200_000
     /// Janela dos modelos com contexto de 1M tokens.
