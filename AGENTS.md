@@ -19,6 +19,7 @@ janela de contexto da sessão atual (frio → quente), limite de 5 horas e limit
 - `.agents/` — agents e skills genéricos. A skill `macos-patterns` não é versionada (sem arquivo de licença no repo de origem): `npx skills add fayazara/macos-app-skills`
 
 ## Regras
+- Antes de escrever código: skills `engineering-standards` (arquitetura, SRP/SOLID, testes, definição de pronto) e `secure-coding` (segurança). São obrigatórias.
 - Dependências externas (disco, processos, UserDefaults, login item) entram por protocolo e são injetadas (`App/AppComposition.swift` monta tudo); não use `FileManager.default`/`Date()`/singletons direto em lógica nova.
 - Todo comportamento novo em `Model/Data/Presentation/Support` vem com teste.
 - Textos via `L.t("pt", "en")` (Sources/CCMonitor/Support/L10n.swift): pt-BR e inglês automáticos pelo idioma do sistema.

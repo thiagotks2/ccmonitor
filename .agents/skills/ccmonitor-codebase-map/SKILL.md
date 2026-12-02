@@ -6,7 +6,7 @@ description: Map of the CCMonitor codebase (files, responsibilities, data flow, 
 # CCMonitor codebase map
 
 macOS menu bar app (Swift 5.9 package, SwiftUI + AppKit, macOS 14+, **no dependencies**) that shows Claude Code's context window, prompt-cache temperature, compaction history and 5h/weekly limits. ~2k lines of app code + a Swift Testing suite (`Tests/CCMonitorTests`).
-Keep this map current: see skill `update-codebase-map`. Quick re-inventory: `scripts/codebase-symbols.sh`.
+Keep this map current: see skill `update-codebase-map`. How to write code here: `engineering-standards`; security rules: `secure-coding`. Quick re-inventory: `scripts/codebase-symbols.sh`.
 
 ## Data flow
 
