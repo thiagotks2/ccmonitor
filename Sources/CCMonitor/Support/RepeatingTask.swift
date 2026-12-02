@@ -6,9 +6,12 @@ final class RepeatingTask {
     private var timer: Timer?
 
     init(interval: TimeInterval, action: @escaping @MainActor () async -> Void) {
-        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { _ in
+        let t = Timer(timeInterval: interval, repeats: true) { _ in
             Task { @MainActor in await action() }
         }
+        // `.common`: continua disparando mesmo durante rastreamento de eventos (cliques/menus), quando o modo padrão pausa.
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
     }
 
     func cancel() { timer?.invalidate(); timer = nil }

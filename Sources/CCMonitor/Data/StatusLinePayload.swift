@@ -33,6 +33,30 @@ struct StatusLinePayload: Decodable {
             case expiresAt = "expires_at", ttl, hitRatio = "hit_ratio", misses
             case lastMissCause = "last_miss_cause", requests, recacheTokensIfCold = "recache_tokens_if_cold"
         }
+
+        /// Cada campo é tolerante: um tipo inesperado em um deles não pode descartar o cache inteiro.
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            expiresAt = c.lenient(.expiresAt)
+            ttl = c.lenient(.ttl)
+            hitRatio = c.lenient(.hitRatio)
+            misses = c.lenient(.misses)
+            requests = c.lenient(.requests)
+            recacheTokensIfCold = c.lenient(.recacheTokensIfCold)
+            lastMissCause = (try? c.decodeIfPresent(MissCause.self, forKey: .lastMissCause))??.text
+        }
+    }
+
+    /// `last_miss_cause`: texto (formato antigo) ou `{"causes": ["..."]}` (atual).
+    struct MissCause: Decodable {
+        var text: String?
+        init(from decoder: Decoder) throws {
+            let c = try decoder.singleValueContainer()
+            if let s = try? c.decode(String.self) { text = s; return }
+            struct Wrapper: Decodable { var causes: [String]? }
+            let joined = (try? c.decode(Wrapper.self))?.causes?.joined(separator: ", ")
+            text = (joined?.isEmpty ?? true) ? nil : joined
+        }
     }
 
     enum CodingKeys: String, CodingKey {

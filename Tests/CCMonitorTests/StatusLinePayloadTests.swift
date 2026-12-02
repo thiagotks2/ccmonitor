@@ -62,6 +62,18 @@ import Testing
         #expect(info.lastMissCause == "ttl")
     }
 
+    @Test func cacheSurvivesAnObjectShapedMissCause() throws {
+        let json = "{\"prompt_cache\": {\"expires_at\": 100, \"ttl\": \"1h\", \"misses\": 1, \"last_miss_cause\": {\"causes\": [\"likely_server_side\"]}}}"
+        let info = try #require(CacheInfo(try decode(json).promptCache))
+        #expect(info.lastMissCause == "likely_server_side")
+        #expect(info.misses == 1)
+    }
+
+    @Test func cacheSurvivesAWronglyTypedField() throws {
+        let info = try #require(CacheInfo(try decode("{\"prompt_cache\": {\"expires_at\": 100, \"requests\": \"many\"}}").promptCache))
+        #expect(info.requests == nil)
+    }
+
     @Test func cacheInfoNeedsExpiryAndDefaultsTTLToFiveMinutes() throws {
         #expect(CacheInfo(try decode("{\"prompt_cache\": {\"ttl\": \"1h\"}}").promptCache) == nil)
         let info = try #require(CacheInfo(try decode("{\"prompt_cache\": {\"expires_at\": 100}}").promptCache))
